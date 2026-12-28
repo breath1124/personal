@@ -15,9 +15,17 @@ export default function HomePage() {
     <AppShell
       activePath="/"
       title="把实验项目做成真正可用的界面"
-      description="基金助手、MBTI、命理实验室和反应力实验室都做成可直接上手的工具，而不是只看一眼的演示页。"
+      description="旅行规划、基金助手、MBTI、命理实验室和反应力实验室都做成可直接上手的工具，而不是只看一眼的演示页。"
     >
       <section className="grid lab-home-grid">
+        <article className="hero-card">
+          <p className="eyebrow">Travel Planner</p>
+          <h2>旅行规划助手</h2>
+          <p>按目的地、天数和预算生成逐日行程与打包清单，支持 AI 避坑优化，并一键导出为主站旅游攻略。</p>
+          <Link className="inline-link" href="/travel">
+            开始规划
+          </Link>
+        </article>
         <article className="hero-card">
           <p className="eyebrow">Fund Copilot</p>
           <h2>基金助手</h2>

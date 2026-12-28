@@ -732,6 +732,11 @@ article hr {
     var(--surface-2);
 }
 
+.portal-card--travel {
+  background: linear-gradient(145deg, rgba(16, 185, 129, 0.1), transparent 58%),
+    var(--surface-2);
+}
+
 .portal-card--vibe {
   background: linear-gradient(145deg, rgba(15, 23, 42, 0.05), transparent 58%),
     var(--surface-2);
@@ -1202,5 +1207,212 @@ article hr {
 
   .choice-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .portal-grid--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.travel-toolbar {
+  display: grid;
+  gap: 0.85rem;
+  margin-bottom: 1.1rem;
+}
+
+.travel-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.filter-pill {
+  padding: 0.42rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.filter-pill:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.filter-pill.is-active {
+  background: var(--text);
+  border-color: var(--text);
+  color: #fff;
+}
+
+.travel-search-wrap {
+  display: block;
+}
+
+.travel-grid {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.travel-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.15rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+}
+
+.travel-card[hidden] {
+  display: none;
+}
+
+.travel-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+  border-color: var(--border-strong);
+}
+
+.travel-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.travel-region {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #047857;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.travel-days {
+  font-size: 0.84rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.travel-card h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.travel-card h3 a {
+  color: var(--text);
+}
+
+.travel-card h3 a:hover {
+  text-decoration: none;
+}
+
+.travel-card__desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.travel-facts,
+.travel-brief-grid {
+  margin: 0;
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.travel-facts div,
+.travel-brief-grid div {
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(15, 23, 42, 0.02);
+}
+
+.travel-facts dt,
+.travel-brief-grid dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.travel-facts dd,
+.travel-brief-grid dd {
+  margin: 0.18rem 0 0;
+  font-size: 0.92rem;
+  font-weight: 550;
+}
+
+.travel-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--border);
+}
+
+.travel-card__cta {
+  font-weight: 600;
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+
+.travel-empty {
+  padding: 1.25rem;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong);
+  color: var(--muted);
+  text-align: center;
+}
+
+.travel-article-head {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.travel-back {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.aside-note {
+  margin: 0.45rem 0 0.8rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.aside-cta {
+  width: 100%;
+  min-height: 40px;
+  font-size: 0.9rem;
+}
+
+@media (min-width: 768px) {
+  .travel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

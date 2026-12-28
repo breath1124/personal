@@ -12,19 +12,25 @@ const allPosts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
 );
 const posts = allPosts.slice(0, 4);
+const travelGuides = (await getCollection("travel", ({ data }) => !data.draft))
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
+  .slice(0, 2);
 ---
 
 <BaseLayout>
   <section class="hero hero--portal">
     <div class="hero-copy">
       <p class="eyebrow">Changyungo</p>
-      <h1>写作与实验并行的个人网站</h1>
+      <h1>写作、旅行与实验并行的个人网站</h1>
       <p>
-        一边写长文，一边把想法做成交互界面。这里有适合慢慢读的内容，也有可以直接打开使用的工具。
+        一边写长文和旅行攻略，一边把想法做成交互界面。这里有适合慢慢读的内容，也有可以直接打开使用的工具。
       </p>
       <div class="hero-actions">
         <a class="hero-button hero-button--primary" href={`${base}blog/`}>
           进入博客
+        </a>
+        <a class="hero-button" href={`${base}travel/`}>
+          浏览旅游攻略
         </a>
         <a class="hero-button" href={`${base}lab/`}>
           打开实验室
@@ -36,12 +42,12 @@ const posts = allPosts.slice(0, 4);
   <section class="section-block">
     <div class="section-head">
       <div>
-        <p class="eyebrow">Two Ways In</p>
-        <h2>两个入口，各做一件事</h2>
+        <p class="eyebrow">Three Ways In</p>
+        <h2>三个入口，各做一件事</h2>
       </div>
     </div>
 
-    <div class="portal-grid">
+    <div class="portal-grid portal-grid--three">
       {HOME_CHANNELS.map((channel) => (
         <PortalCard channel={channel} />
       ))}
@@ -88,6 +94,41 @@ const posts = allPosts.slice(0, 4);
       }
     </ul>
   </section>
+
+  {travelGuides.length > 0 && (
+    <section class="section-block">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Travel Notes</p>
+          <h2>最近旅游攻略</h2>
+        </div>
+        <a class="section-link" href={`${base}travel/`}>
+          查看全部攻略 →
+        </a>
+      </div>
+
+      <ul class="travel-grid">
+        {travelGuides.map((guide) => (
+          <li class="travel-card">
+            <div class="travel-card__top">
+              <span class="travel-region">{guide.data.region}</span>
+              <span class="travel-days">{guide.data.days} 天</span>
+            </div>
+            <h3>
+              <a href={`${base}travel/${guide.slug}/`}>{guide.data.title}</a>
+            </h3>
+            <p class="travel-card__desc">{guide.data.description}</p>
+            <div class="travel-card__footer">
+              <span class="meta">{guide.data.budget}</span>
+              <a class="travel-card__cta" href={`${base}travel/${guide.slug}/`}>
+                阅读攻略 →
+              </a>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
 
   <section class="section-block">
     <div class="section-head">

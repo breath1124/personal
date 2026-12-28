@@ -1,0 +1,93 @@
+---
+import type { CollectionEntry } from "astro:content";
+import { getCollection } from "astro:content";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import Giscus from "../../components/Giscus.astro";
+import TableOfContents from "../../components/TableOfContents.astro";
+import { formatDate } from "../../utils/date";
+
+export async function getStaticPaths() {
+  const guides = await getCollection("travel", ({ data }) => !data.draft);
+  return guides.map((guide) => ({
+    params: { slug: guide.slug },
+    props: { guide }
+  }));
+}
+
+const { guide } = Astro.props as { guide: CollectionEntry<"travel"> };
+const { Content, headings } = await guide.render();
+const base = import.meta.env.BASE_URL;
+---
+
+<BaseLayout title={guide.data.title} description={guide.data.description}>
+  <Fragment slot="aside">
+    <TableOfContents headings={headings} />
+    <section class="aside-card">
+      <h2 class="aside-title">行前工具</h2>
+      <p class="aside-note">
+        想基于这次路线微调天数、拆算预算或勾选行李清单？
+      </p>
+      <a class="hero-button hero-button--primary aside-cta" href={`${base}lab/travel/`}>
+        打开旅行规划助手 →
+      </a>
+    </section>
+    {guide.data.tags.length > 0 && (
+      <section class="aside-card">
+        <h2 class="aside-title">标签</h2>
+        <div class="aside-chips">
+          {guide.data.tags.map((tag) => (
+            <span class="chip">{tag}</span>
+          ))}
+        </div>
+      </section>
+    )}
+  </Fragment>
+
+  <article>
+    <header class="travel-article-head">
+      <a class="travel-back" href={`${base}travel/`}>← 返回全部旅游攻略</a>
+      <h1>{guide.data.title}</h1>
+      <p class="meta">
+        {guide.data.region} · 发布于 {formatDate(guide.data.pubDate)}
+        {guide.data.updatedDate && ` · 更新于 ${formatDate(guide.data.updatedDate)}`}
+      </p>
+
+      <dl class="travel-brief-grid">
+        <div>
+          <dt>目的地</dt>
+          <dd>{guide.data.destination}</dd>
+        </div>
+        <div>
+          <dt>建议天数</dt>
+          <dd>{guide.data.days} 天</dd>
+        </div>
+        <div>
+          <dt>人均预算</dt>
+          <dd>{guide.data.budget}</dd>
+        </div>
+        <div>
+          <dt>推荐季节</dt>
+          <dd>{guide.data.season}</dd>
+        </div>
+        {guide.data.transport && (
+          <div>
+            <dt>交通方式</dt>
+            <dd>{guide.data.transport}</dd>
+          </div>
+        )}
+      </dl>
+
+      {guide.data.highlights.length > 0 && (
+        <div class="taxonomy">
+          {guide.data.highlights.map((item) => (
+            <span class="chip">{item}</span>
+          ))}
+        </div>
+      )}
+    </header>
+
+    <Content />
+  </article>
+
+  <Giscus />
+</BaseLayout>

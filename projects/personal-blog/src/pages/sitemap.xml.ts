@@ -13,6 +13,9 @@ export const GET: APIRoute = async ({ site }) => {
   const posts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
     (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
   );
+  const guides = (await getCollection("travel", ({ data }) => !data.draft)).sort(
+    (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+  );
 
   const categories = new Set<string>();
   for (const post of posts) {
@@ -31,6 +34,7 @@ export const GET: APIRoute = async ({ site }) => {
       lastmod: posts[0]?.data.updatedDate ?? posts[0]?.data.pubDate
     },
     { loc: new URL(`${base}blog/`, site).toString() },
+    { loc: new URL(`${base}travel/`, site).toString() },
     { loc: new URL(`${base}categories/`, site).toString() },
     ...sortedCategories.map((category) => ({
       loc: new URL(`${base}categories/${toUrlSlug(category)}/`, site).toString()
@@ -38,6 +42,10 @@ export const GET: APIRoute = async ({ site }) => {
     ...posts.map((post) => ({
       loc: new URL(`${base}blog/${post.slug}/`, site).toString(),
       lastmod: post.data.updatedDate ?? post.data.pubDate
+    })),
+    ...guides.map((guide) => ({
+      loc: new URL(`${base}travel/${guide.slug}/`, site).toString(),
+      lastmod: guide.data.updatedDate ?? guide.data.pubDate
     }))
   ];
 

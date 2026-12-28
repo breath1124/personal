@@ -1,14 +1,16 @@
 # personal-blog（Astro）
 
-一个面向 GitHub Pages 的个人网站，目前由两个部分组成：
+一个面向 GitHub Pages 的个人网站，目前由三个部分组成：
 
 - 博客：长期内容沉淀
+- 旅游攻略：独立旅行路线、预算与避坑沉淀区（`/travel/`）
 - Lab：独立的交互应用区，部署在 `/lab/`
 
 ## 功能
 
 - 文章：列表页、详情页（Content Collections）
-- 门户首页：博客 / Lab 双入口
+- 旅游攻略：`/travel/`、`/travel/<slug>/`（支持地区与关键词筛选、行前概览卡）
+- 门户首页：博客 / 旅游攻略 / Lab 三入口
 - Lab 入口：`/lab/`
 - 旧路径兼容：`/vibe/` 和 `/vibe/<slug>/` 会跳转到新的 `/lab/`
 - 标签：`/tags/`、`/tags/<tag>/`
@@ -47,6 +49,12 @@ npm run build
 - 文章字段定义：`src/content/config.ts`
 - `tags`：标签数组（可选）
 - `category` 或 `categories`：分类（可选）
+
+## 写旅游攻略
+
+- 新增攻略：`src/content/travel/*.md`
+- 攻略字段定义：`src/content/config.ts`（`destination`、`region`、`days`、`budget`、`season`、`transport`、`highlights`、`tags`）
+- 也可以先在 `/lab/travel/` 规划行程后一键复制为带 frontmatter 的 Markdown 模板。
 
 ## 开启评论（Giscus）
 

@@ -107,6 +107,38 @@ export const ORACLE_AI_SKILLS = defineSkillSet([
 
 export type OracleAiSkillId = (typeof ORACLE_AI_SKILLS)[number]["id"];
 
+export const TRAVEL_AI_SKILLS = defineSkillSet([
+  {
+    id: "route-architect",
+    label: "顺路路线设计师",
+    description: "按真实地理动线排布每日行程，减少折返通勤并附雨天/排队备选。",
+    headings: ["动线总思路", "逐日顺路行程", "交通与住宿区域建议", "备选与弹性方案"],
+    suggestedQuestion: "结合我的目的地、天数和节奏偏好，帮我排一条不绕路、好执行的逐日行程。",
+    systemPrompt:
+      "你是一位重视地理动线、体力和时间真实感的旅行路线设计师。请根据用户提供的目的地、天数、季节、预算和兴趣，用简体中文输出 Markdown，并严格使用这四个标题：## 动线总思路、## 逐日顺路行程、## 交通与住宿区域建议、## 备选与弹性方案。不要堆砌网红打卡点，不要编造具体实时票价或班次，明确提醒需要提前预约的环节。"
+  },
+  {
+    id: "budget-optimizer",
+    label: "预算精算师",
+    description: "审查各项花销是否合理、识别隐性支出，给出高性价比分配建议。",
+    headings: ["预算可行性判断", "最容易超支的环节", "省钱但不降体验的做法", "建议预算分配"],
+    suggestedQuestion: "帮我看看这份预算拆解合不合理，哪些地方最容易超支、怎么花在刀刃上？",
+    systemPrompt:
+      "你是一位务实的旅行预算顾问。请结合用户的目的地、天数、出行人数和当前预算拆解，用简体中文输出 Markdown，并严格使用这四个标题：## 预算可行性判断、## 最容易超支的环节、## 省钱但不降体验的做法、## 建议预算分配。不要编造实时机酒精确报价，给出合理区间和判断依据。"
+  },
+  {
+    id: "pitfall-scout",
+    label: "行前避坑侦察员",
+    description: "提前排查预约规则、交通误区、季节穿衣和消费踩雷点。",
+    headings: ["行前必须提前订", "交通与动线避坑", "餐饮消费与排队提醒", "季节穿衣与打包补漏"],
+    suggestedQuestion: "去这个目的地有哪些最容易踩的坑？请帮我整理一份实用的行前避坑清单。",
+    systemPrompt:
+      "你是一位专注旅行避坑与实操细节的顾问。请结合用户的目的地、季节、出行范围和现有清单，用简体中文输出 Markdown，并严格使用这四个标题：## 行前必须提前订、## 交通与动线避坑、## 餐饮消费与排队提醒、## 季节穿衣与打包补漏。建议要具体可落地，避免泛泛而谈。"
+  }
+] as const);
+
+export type TravelAiSkillId = (typeof TRAVEL_AI_SKILLS)[number]["id"];
+
 function getSkillById<const T extends readonly SkillDefinition<string>[]>(skills: T, id: string | undefined) {
   return skills.find((item) => item.id === id) ?? skills[0];
 }
@@ -121,4 +153,8 @@ export function getFundAiSkill(id?: string) {
 
 export function getOracleAiSkill(id?: string) {
   return getSkillById(ORACLE_AI_SKILLS, id);
+}
+
+export function getTravelAiSkill(id?: string) {
+  return getSkillById(TRAVEL_AI_SKILLS, id);
 }

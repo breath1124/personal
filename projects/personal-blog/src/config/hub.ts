@@ -1,5 +1,5 @@
 export type Channel = {
-  slug: "blog" | "vibe";
+  slug: "blog" | "travel" | "vibe";
   eyebrow: string;
   title: string;
   description: string;
@@ -33,6 +33,16 @@ export const HOME_CHANNELS: Channel[] = [
     href: "/blog/",
     ctaLabel: "进入博客",
     highlights: ["长文", "归档", "持续更新"]
+  },
+  {
+    slug: "travel",
+    eyebrow: "Travel",
+    title: "旅游攻略",
+    description:
+      "沉淀可照着走的路线、预算拆解与避坑提醒，支持按地区与关键词筛选。",
+    href: "/travel/",
+    ctaLabel: "查看攻略",
+    highlights: ["每日路线", "预算拆解", "避坑清单"]
   },
   {
     slug: "vibe",
@@ -112,6 +122,24 @@ export const LAB_APPS: LabApp[] = [
       "看看自己是启动慢、切换慢还是容易抢拍",
       "用一组可复测的数据记录近期状态",
       "把“反应快不快”拆成更具体的能力维度"
+    ]
+  },
+  {
+    slug: "travel-planner",
+    title: "旅行规划助手",
+    category: "出行规划",
+    status: "live",
+    tagline: "定制逐日路线、拆算预算、勾选行前清单，并一键导出为博客攻略。",
+    description:
+      "输入目的地、天数、预算与节奏后自动生成可编辑行程表、分项预算和行前打包清单，支持可选 AI 路线与避坑建议。",
+    href: "/lab/travel/",
+    estimatedTime: "约 5 分钟",
+    highlights: ["逐日行程", "打包清单", "导出 Markdown"],
+    inputs: ["目的地与天数", "人均预算与节奏", "旅行偏好"],
+    useCases: [
+      "出发前把零散收藏整理成顺路的每日行程",
+      "边规划边核对预算与行前必带清单",
+      "旅行结束后直接导出 Markdown 发布到主站攻略区"
     ]
   }
 ];
