@@ -19,6 +19,14 @@ export default function HomePage() {
     >
       <section className="grid lab-home-grid">
         <article className="hero-card">
+          <p className="eyebrow">MiniMax-H3 Video</p>
+          <h2>H3 影像工坊</h2>
+          <p>直连 Colab L4 GPU，支持文生与首帧图生音画同步短视频（24fps + 立体声），内置 5 小时直连倒计时与样片展厅。</p>
+          <Link className="inline-link" href="/h3">
+            打开工坊
+          </Link>
+        </article>
+        <article className="hero-card">
           <p className="eyebrow">Travel Planner</p>
           <h2>旅行规划助手</h2>
           <p>按目的地、天数和预算生成逐日行程与打包清单，支持 AI 避坑优化，并一键导出为主站旅游攻略。</p>

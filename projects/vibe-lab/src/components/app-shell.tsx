@@ -3,6 +3,7 @@ import { ReactNode } from "react";
 
 const links = [
   { href: "/", label: "Lab 首页" },
+  { href: "/h3", label: "H3 影像" },
   { href: "/travel", label: "旅行规划" },
   { href: "/fund", label: "基金助手" },
   { href: "/mbti", label: "MBTI" },
