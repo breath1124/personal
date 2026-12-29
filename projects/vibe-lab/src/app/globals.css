@@ -1211,6 +1211,32 @@ textarea {
   overflow: hidden;
 }
 
+.h3-buffer-box {
+  padding: 28px 20px;
+  border-radius: 18px;
+  border: 1px dashed var(--line-strong);
+  background: rgba(15, 23, 42, 0.03);
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.h3-progress-bar {
+  width: 100%;
+  max-width: 320px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.h3-progress-bar__fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 180ms ease;
+}
+
 @media (max-width: 960px) {
   .two-up,
   .three-up,

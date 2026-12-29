@@ -18,6 +18,159 @@ import {
 } from "@/lib/h3";
 import { usePersistentState } from "@/lib/storage";
 
+/**
+ * Buffers remote tunnel MP4 videos into a local Blob URL with progress UI
+ * so playback runs smoothly at 24fps from local RAM without mid-play rebuffering.
+ */
+function BufferedVideo({
+  src,
+  autoPlay = false,
+  eager = false
+}: {
+  src: string;
+  autoPlay?: boolean;
+  eager?: boolean;
+}) {
+  const isRemote = src.startsWith("http://") || src.startsWith("https://");
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [progress, setProgress] = useState<number>(0);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+  const [requested, setRequested] = useState<boolean>(eager);
+
+  useEffect(() => {
+    setRequested(eager);
+  }, [src, eager]);
+
+  useEffect(() => {
+    if (!isRemote || !requested) return;
+    let cancelled = false;
+    let objectUrl: string | null = null;
+
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      setProgress(0);
+      try {
+        const res = await fetch(src, { cache: "force-cache" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const total = Number(res.headers.get("content-length") || 0);
+        if (!res.body || !total) {
+          const blob = await res.blob();
+          if (cancelled) return;
+          objectUrl = URL.createObjectURL(blob);
+          setBlobUrl(objectUrl);
+          setProgress(100);
+          return;
+        }
+        const reader = res.body.getReader();
+        const chunks: BlobPart[] = [];
+        let loaded = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            chunks.push(value);
+            loaded += value.byteLength;
+            if (!cancelled) {
+              setProgress(Math.min(99, Math.round((loaded / total) * 100)));
+            }
+          }
+        }
+        if (cancelled) return;
+        const blob = new Blob(chunks, { type: "video/mp4" });
+        objectUrl = URL.createObjectURL(blob);
+        setBlobUrl(objectUrl);
+        setProgress(100);
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "视频缓冲失败");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    void load();
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [src, isRemote, requested]);
+
+  if (!isRemote) {
+    return (
+      <video
+        className="h3-video-player"
+        controls
+        playsInline
+        loop
+        preload="metadata"
+        src={src}
+      />
+    );
+  }
+
+  if (blobUrl) {
+    return (
+      <video
+        key={blobUrl}
+        className="h3-video-player"
+        controls
+        autoPlay={autoPlay}
+        playsInline
+        loop
+        src={blobUrl}
+      />
+    );
+  }
+
+  return (
+    <div className="h3-buffer-box">
+      {loading ? (
+        <>
+          <div className="h3-spinner" aria-hidden="true" />
+          <p style={{ margin: 0, fontWeight: 600 }}>
+            正在缓冲视频到本地内存以实现无卡顿播放：{progress}%
+          </p>
+          <div className="h3-progress-bar">
+            <div className="h3-progress-bar__fill" style={{ width: `${progress}%` }} />
+          </div>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+            跨国隧道下载完成后将直接从本地内存流畅播放与循环
+          </p>
+        </>
+      ) : error ? (
+        <>
+          <p className="muted" style={{ margin: 0 }}>
+            缓冲失败（{error}）
+          </p>
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={() => setRequested(true)}
+          >
+            重新缓冲播放
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="muted" style={{ margin: 0 }}>
+            点击先缓冲到本地内存再流畅播放（避免隧道边下边播卡顿）
+          </p>
+          <button
+            type="button"
+            className="button"
+            onClick={() => setRequested(true)}
+          >
+            缓冲并流畅播放
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function H3Studio() {
   const [conn, setConn, connHydrated] = usePersistentState<H3ConnectionConfig>(H3_STORAGE_KEY, {
     endpointUrl: DEFAULT_H3_ENDPOINT,
@@ -628,13 +781,11 @@ export function H3Studio() {
             </div>
           ) : activeJob.status === "done" && activeJob.absolute_video_url ? (
             <div className="h3-empty-stage">
-              <video
+              <BufferedVideo
                 key={activeJob.job_id}
-                className="h3-video-player"
-                controls
-                autoPlay
-                playsInline
                 src={activeJob.absolute_video_url}
+                autoPlay
+                eager
               />
               <div className="app-card__chips" style={{ marginTop: 12 }}>
                 <span className="chip">{activeJob.width}×{activeJob.height}</span>
@@ -647,10 +798,10 @@ export function H3Studio() {
               <div className="button-row" style={{ marginTop: 14 }}>
                 <a
                   className="button"
-                  href={activeJob.absolute_video_url}
+                  href={`${activeJob.absolute_video_url}?hq=1`}
                   download={`minimax_h3_${activeJob.job_id}.mp4`}
                 >
-                  下载 MP4 成片
+                  下载高清原片 MP4
                 </a>
               </div>
             </div>
@@ -693,13 +844,12 @@ export function H3Studio() {
                 </span>
               </div>
               <div style={{ marginTop: 14 }}>
-                <video
-                  className="h3-video-player"
-                  controls
-                  playsInline
-                  preload="metadata"
-                  src={item.absolute_video_url}
-                />
+                {item.absolute_video_url && (
+                  <BufferedVideo
+                    src={item.absolute_video_url}
+                    eager={!item.is_static_demo && galleryItems.indexOf(item) === 0}
+                  />
+                )}
               </div>
               <p className="h3-prompt-excerpt">{item.prompt}</p>
               <div className="app-card__chips">
