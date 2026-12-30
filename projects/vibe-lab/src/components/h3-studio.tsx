@@ -8,15 +8,24 @@ import {
   H3_DURATION_PRESETS,
   H3_HISTORY_KEY,
   H3_PROMPT_PRESETS,
+  H3_QUALITY_PRESETS,
   H3_RATIO_PRESETS,
   H3_STORAGE_KEY,
+  H3_UPSCALE_PRESETS,
   H3ConnectionConfig,
   H3Health,
   H3Job,
+  H3Mode,
+  H3Quality,
   normalizeEndpoint,
   STATIC_H3_DEMOS
 } from "@/lib/h3";
 import { usePersistentState } from "@/lib/storage";
+
+interface UploadedImage {
+  name: string;
+  dataUrl: string;
+}
 
 /**
  * Buffers remote tunnel MP4 videos into a local Blob URL with progress UI
@@ -184,20 +193,23 @@ export function H3Studio() {
   const [healthError, setHealthError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-  const [mode, setMode] = useState<"t2va" | "i2va">("t2va");
-  const [prompt, setPrompt] = useState<string>(H3_PROMPT_PRESETS[0].prompt);
+  const [mode, setMode] = useState<H3Mode>("t2va");
+  const [prompt, setPrompt] = useState<string>(H3_PROMPT_PRESETS[1].prompt);
   const [ratioId, setRatioId] = useState<string>("16:9");
   const [length, setLength] = useState<number>(124);
+  const [quality, setQuality] = useState<H3Quality>("turbo");
+  const [upscaleFactor, setUpscaleFactor] = useState<number>(1.0);
   const [seedText, setSeedText] = useState<string>("");
-  const [firstFrameDataUrl, setFirstFrameDataUrl] = useState<string | null>(null);
-  const [firstFrameName, setFirstFrameName] = useState<string>("");
+
+  const [firstFrame, setFirstFrame] = useState<UploadedImage | null>(null);
+  const [lastFrame, setLastFrame] = useState<UploadedImage | null>(null);
+  const [refImages, setRefImages] = useState<UploadedImage[]>([]);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [activeJob, setActiveJob] = useState<H3Job | null>(null);
   const [remoteRecent, setRemoteRecent] = useState<H3Job[]>([]);
 
-  // If saved endpoint is empty or stale from an older session, automatically pick up fresh DEFAULT_H3_ENDPOINT
   useEffect(() => {
     if (!connHydrated) return;
     if (!conn.endpointUrl && DEFAULT_H3_ENDPOINT) {
@@ -231,15 +243,12 @@ export function H3Studio() {
         headers: authHeaders,
         cache: "no-store"
       });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as H3Health;
       setHealth(data);
       setHealthState(data.status === "ready" && data.remaining_seconds > 0 ? "online" : "offline");
       setHealthError(null);
 
-      // Also pull recent completed videos from the live server
       try {
         const rec = await fetch(`${effectiveEndpoint}/api/recent`, {
           headers: authHeaders,
@@ -283,7 +292,6 @@ export function H3Studio() {
     return () => window.clearInterval(tick);
   }, []);
 
-  // Poll active job status every 3s
   useEffect(() => {
     if (!activeJob || (activeJob.status !== "queued" && activeJob.status !== "running")) {
       return;
@@ -332,22 +340,52 @@ export function H3Studio() {
   const selectedRatio =
     H3_RATIO_PRESETS.find((r) => r.id === ratioId) ?? H3_RATIO_PRESETS[0];
 
-  const handleImageUpload = (event: ChangeEvent<HTMLInputElement>) => {
+  const readSingleImage = (
+    event: ChangeEvent<HTMLInputElement>,
+    setter: (img: UploadedImage | null) => void
+  ) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (file.size > 8 * 1024 * 1024) {
-      setSubmitError("首帧参考图请控制在 8MB 以内。");
+    if (file.size > 10 * 1024 * 1024) {
+      setSubmitError("单张图片请控制在 10MB 以内。");
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        setFirstFrameDataUrl(reader.result);
-        setFirstFrameName(file.name);
+        setter({ name: file.name, dataUrl: reader.result });
         setSubmitError(null);
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleRefImagesUpload = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files || []);
+    if (!files.length) return;
+    const slotsLeft = Math.max(0, 4 - refImages.length);
+    if (slotsLeft === 0) {
+      setSubmitError("Ref2VA 最多支持上传 4 张参考图，请先移除不需要的图片。");
+      return;
+    }
+    const batch = files.slice(0, slotsLeft);
+    for (const file of batch) {
+      if (file.size > 10 * 1024 * 1024) {
+        setSubmitError(`图片 ${file.name} 超过 10MB 限制。`);
+        continue;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === "string") {
+          setRefImages((prev) =>
+            prev.length >= 4 ? prev : [...prev, { name: file.name, dataUrl: reader.result as string }]
+          );
+          setSubmitError(null);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+    event.target.value = "";
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -360,8 +398,12 @@ export function H3Studio() {
       setSubmitError("请输入视频画面与声音描述。");
       return;
     }
-    if (mode === "i2va" && !firstFrameDataUrl) {
-      setSubmitError("图生音画模式需要上传一张首帧参考图。");
+    if (mode === "i2va" && !firstFrame) {
+      setSubmitError("首尾帧图生模式需要上传至少一张首帧参考图。");
+      return;
+    }
+    if (mode === "ref2va" && refImages.length === 0) {
+      setSubmitError("Ref2VA 多图全参考模式请至少上传 1 张参考图。");
       return;
     }
 
@@ -371,13 +413,20 @@ export function H3Studio() {
       const parsedSeed = seedText.trim() ? Number.parseInt(seedText.trim(), 10) : undefined;
       const body: Record<string, unknown> = {
         prompt: prompt.trim(),
+        mode,
         width: selectedRatio.width,
         height: selectedRatio.height,
         length,
+        quality,
+        upscale_factor: upscaleFactor,
         seed: Number.isFinite(parsedSeed) ? parsedSeed : undefined
       };
-      if (mode === "i2va" && firstFrameDataUrl) {
-        body.first_frame_base64 = firstFrameDataUrl;
+      if (mode === "i2va" && firstFrame) {
+        body.first_frame_base64 = firstFrame.dataUrl;
+        if (lastFrame) body.last_frame_base64 = lastFrame.dataUrl;
+      }
+      if (mode === "ref2va") {
+        body.ref_images_base64 = refImages.map((img) => img.dataUrl);
       }
 
       const res = await fetch(`${effectiveEndpoint}/api/generate`, {
@@ -402,7 +451,9 @@ export function H3Studio() {
         height: number;
         length: number;
         seed: number;
-        mode: "t2va" | "i2va";
+        mode: H3Mode;
+        quality: H3Quality;
+        upscale_factor: number;
       };
 
       setActiveJob({
@@ -411,10 +462,14 @@ export function H3Studio() {
         prompt: prompt.trim(),
         width: created.width,
         height: created.height,
+        final_width: created.width,
+        final_height: created.height,
         length: created.length,
         seed: created.seed,
         mode: created.mode,
-        progress_text: `任务已提交（排队位置第 ${created.position} 位），等待 L4 GPU 执行...`
+        quality: created.quality,
+        upscale_factor: created.upscale_factor,
+        progress_text: `任务已提交（排队第 ${created.position} 位），等待 L4 GPU 执行...`
       });
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "提交生成任务失败");
@@ -441,14 +496,17 @@ export function H3Studio() {
     return Array.from(map.values());
   }, [remoteRecent, history]);
 
+  const modeLabel = (m: H3Mode) =>
+    m === "ref2va" ? "Ref2VA多图" : m === "i2va" ? "首尾帧图生" : "文生音画";
+
   return (
     <div className="section-stack">
       {/* Live connection status card */}
       <section className="panel-card">
         <div className="section-heading section-heading--tight">
           <div>
-            <p className="eyebrow">Colab L4 Direct Link</p>
-            <h3>GPU 直连状态</h3>
+            <p className="eyebrow">Colab L4 Pro · 10h Direct Link</p>
+            <h3>GPU 直连状态（FL2VA + 2K 超分 + 15s + Ref2VA）</h3>
           </div>
           <div className="button-row">
             <span
@@ -489,14 +547,14 @@ export function H3Studio() {
             <strong>{health?.gpu || "NVIDIA L4"}</strong>
             <p className="muted">
               {health
-                ? `显存 ${Math.round(health.vram_used_mb / 1024 * 10) / 10} / ${Math.round(
-                    health.vram_total_mb / 1024 * 10
-                  ) / 10} GB`
-                : "24 GB VRAM · Turbo 8-step"}
+                ? `显存 ${(health.vram_used_mb / 1024).toFixed(1)} / ${(
+                    health.vram_total_mb / 1024
+                  ).toFixed(1)} GB`
+                : "24 GB VRAM · 滑动窗口防爆显存"}
             </p>
           </div>
           <div className="stat-card">
-            <span className="muted">本次 5h 直连剩余</span>
+            <span className="muted">本次 10h 直连剩余</span>
             <strong>{healthState === "online" ? formatCountdown(remainingSec) : "00:00:00"}</strong>
             <p className="muted">
               {healthState === "online" ? "到期后自动停机防超额" : "离线时可浏览下方样片"}
@@ -512,9 +570,9 @@ export function H3Studio() {
             </p>
           </div>
           <div className="stat-card">
-            <span className="muted">推理模型</span>
-            <strong>MiniMax-H3</strong>
-            <p className="muted">FL2VA 音视频同步 · 24fps</p>
+            <span className="muted">已解锁能力</span>
+            <strong>H3 Pro</strong>
+            <p className="muted">10-15s 直出 · 2K超分 · Ref2VA</p>
           </div>
         </div>
 
@@ -564,7 +622,7 @@ export function H3Studio() {
                     setConn({ endpointUrl: DEFAULT_H3_ENDPOINT, accessToken: "" })
                   }
                 >
-                  恢复默认 5h 直连地址
+                  恢复默认 10h Pro 地址
                 </button>
               )}
             </div>
@@ -580,7 +638,7 @@ export function H3Studio() {
         <form className="panel-card" onSubmit={handleSubmit}>
           <div className="section-heading section-heading--tight">
             <div>
-              <p className="eyebrow">Prompt & Controls</p>
+              <p className="eyebrow">Prompt & Pro Controls</p>
               <h3>音视频联合生成</h3>
             </div>
             <div className="h3-mode-tabs" role="tablist" aria-label="生成模式">
@@ -600,7 +658,16 @@ export function H3Studio() {
                 className={`h3-tab${mode === "i2va" ? " is-active" : ""}`}
                 onClick={() => setMode("i2va")}
               >
-                首帧图生视频
+                首尾帧图生
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "ref2va"}
+                className={`h3-tab${mode === "ref2va" ? " is-active" : ""}`}
+                onClick={() => setMode("ref2va")}
+              >
+                Ref2VA多图
               </button>
             </div>
           </div>
@@ -611,7 +678,10 @@ export function H3Studio() {
                 key={preset.title}
                 type="button"
                 className="chip h3-preset-chip"
-                onClick={() => setPrompt(preset.prompt)}
+                onClick={() => {
+                  setPrompt(preset.prompt);
+                  setMode(preset.mode);
+                }}
               >
                 {preset.title}
               </button>
@@ -619,44 +689,93 @@ export function H3Studio() {
           </div>
 
           {mode === "i2va" && (
-            <div className="field field--full">
-              <span>上传首帧参考图（PNG / JPG / WebP，≤ 8MB）</span>
-              <input
-                className="control h3-file-input"
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={handleImageUpload}
-              />
-              {firstFrameDataUrl && (
-                <div className="h3-preview-frame">
-                  <img src={firstFrameDataUrl} alt={firstFrameName || "首帧参考图"} />
-                  <div className="button-row">
-                    <span className="muted" style={{ fontSize: 13 }}>
-                      {firstFrameName}
-                    </span>
+            <div className="form-grid" style={{ marginTop: 18 }}>
+              <div className="field">
+                <span>首帧参考图（必填，≤ 10MB）</span>
+                <input
+                  className="control h3-file-input"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => readSingleImage(e, setFirstFrame)}
+                />
+                {firstFrame && (
+                  <div className="h3-preview-frame">
+                    <img src={firstFrame.dataUrl} alt={firstFrame.name} />
                     <button
                       type="button"
                       className="button button--secondary"
-                      onClick={() => {
-                        setFirstFrameDataUrl(null);
-                        setFirstFrameName("");
-                      }}
+                      onClick={() => setFirstFrame(null)}
                     >
-                      清除图片
+                      清除首帧
                     </button>
                   </div>
+                )}
+              </div>
+              <div className="field">
+                <span>尾帧目标图（可选，自动平滑过渡）</span>
+                <input
+                  className="control h3-file-input"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => readSingleImage(e, setLastFrame)}
+                />
+                {lastFrame && (
+                  <div className="h3-preview-frame">
+                    <img src={lastFrame.dataUrl} alt={lastFrame.name} />
+                    <button
+                      type="button"
+                      className="button button--secondary"
+                      onClick={() => setLastFrame(null)}
+                    >
+                      清除尾帧
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {mode === "ref2va" && (
+            <div className="field field--full">
+              <span>
+                上传 1–4 张主体/角色/商品参考图（提示词中用 &lt;Picture 1&gt;、&lt;Picture 2&gt; 指代）
+              </span>
+              <input
+                className="control h3-file-input"
+                type="file"
+                multiple
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleRefImagesUpload}
+              />
+              {refImages.length > 0 && (
+                <div className="h3-ref-grid">
+                  {refImages.map((img, idx) => (
+                    <div className="h3-ref-card" key={`${img.name}-${idx}`}>
+                      <span className="h3-ref-badge">{`<Picture ${idx + 1}>`}</span>
+                      <img src={img.dataUrl} alt={img.name} />
+                      <button
+                        type="button"
+                        className="h3-ref-remove"
+                        onClick={() =>
+                          setRefImages((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                      >
+                        移除
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
           )}
 
           <label className="field field--full">
-            <span>画面与声音提示词（英文效果最佳，建议末尾加上 Audio: 描述环境音与配乐）</span>
+            <span>画面与声音提示词（英文效果最佳，末尾加 Audio: 描述环境音与配乐）</span>
             <textarea
               className="control control--textarea h3-textarea"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="描述镜头运动、光影、主体动作，并在末尾用 Audio: 描述你希望同步生成的声音..."
+              placeholder="描述主体、镜头运动与光影；Ref2VA 模式下用 <Picture 1> 指代第 1 张参考图..."
             />
           </label>
 
@@ -676,7 +795,7 @@ export function H3Studio() {
               </select>
             </label>
             <label className="field">
-              <span>视频时长</span>
+              <span>单次直出时长</span>
               <select
                 className="control"
                 value={length}
@@ -685,6 +804,37 @@ export function H3Studio() {
                 {H3_DURATION_PRESETS.map((d) => (
                   <option key={d.length} value={d.length}>
                     {d.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="form-grid" style={{ marginTop: 16 }}>
+            <label className="field">
+              <span>采样画质档位</span>
+              <select
+                className="control"
+                value={quality}
+                onChange={(e) => setQuality(e.target.value as H3Quality)}
+              >
+                {H3_QUALITY_PRESETS.map((q) => (
+                  <option key={q.id} value={q.id}>
+                    {q.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>3D Latent 超分（二阶段精修）</span>
+              <select
+                className="control"
+                value={upscaleFactor}
+                onChange={(e) => setUpscaleFactor(Number(e.target.value))}
+              >
+                {H3_UPSCALE_PRESETS.map((u) => (
+                  <option key={u.factor} value={u.factor}>
+                    {u.label}
                   </option>
                 ))}
               </select>
@@ -733,7 +883,7 @@ export function H3Studio() {
                   : "开始生成音画视频"}
             </button>
             <span className="muted" style={{ fontSize: 13 }}>
-              L4 8 步 Turbo 推理单条约需 2.5–4.5 分钟（首次热机略慢）
+              5s Turbo 约 2–3 分钟；10–15s 或开启 1.5×/2K 超分需 6–15 分钟，请耐心等待
             </span>
           </div>
         </form>
@@ -772,11 +922,12 @@ export function H3Studio() {
                 className="h3-video-player"
                 controls
                 playsInline
+                loop
                 preload="metadata"
-                src={STATIC_H3_DEMOS[0].absolute_video_url}
+                src={STATIC_H3_DEMOS[1].absolute_video_url}
               />
               <p className="muted" style={{ marginTop: 12 }}>
-                上面是本机 L4 实测样片（打开声音可听原生同步立体声）。在左侧挑一个预设或写一段提示词，点击「开始生成音画视频」即可实时出片。
+                左侧已升级支持 <strong>Ref2VA 多图参考</strong>、<strong>10–15 秒滑动窗口单次直出</strong> 与 <strong>1.5× / 2K Latent 超分</strong>。首次切换 FL2VA / Ref2VA 权重会多花约 30 秒热加载。
               </p>
             </div>
           ) : activeJob.status === "done" && activeJob.absolute_video_url ? (
@@ -788,8 +939,14 @@ export function H3Studio() {
                 eager
               />
               <div className="app-card__chips" style={{ marginTop: 12 }}>
-                <span className="chip">{activeJob.width}×{activeJob.height}</span>
+                <span className="chip">{modeLabel(activeJob.mode)}</span>
+                <span className="chip">
+                  {activeJob.final_width || activeJob.width}×{activeJob.final_height || activeJob.height}
+                </span>
                 <span className="chip">{(activeJob.length / 24).toFixed(1)}s · 24fps</span>
+                {activeJob.upscale_factor && activeJob.upscale_factor > 1.05 && (
+                  <span className="chip">{activeJob.upscale_factor}×超分</span>
+                )}
                 <span className="chip">Seed {activeJob.seed}</span>
                 {activeJob.elapsed_seconds && (
                   <span className="chip">耗时 {activeJob.elapsed_seconds}s</span>
@@ -807,18 +964,19 @@ export function H3Studio() {
             </div>
           ) : activeJob.status === "error" ? (
             <div className="callout callout--warn" style={{ marginTop: 20 }}>
-              生成失败：{activeJob.error || "未知错误，请重试或缩短时长"}
+              生成失败：{activeJob.error || "未知错误，请尝试关闭 2K 超分或缩短时长后重试"}
             </div>
           ) : (
             <div className="h3-progress-stage">
               <div className="h3-spinner" aria-hidden="true" />
               <h4>{activeJob.progress_text || "正在推理中..."}</h4>
               <p className="muted">
-                任务 ID：{activeJob.job_id} · {activeJob.width}×{activeJob.height} ·{" "}
-                {(activeJob.length / 24).toFixed(1)} 秒 · Seed {activeJob.seed}
+                任务 ID：{activeJob.job_id} · {modeLabel(activeJob.mode)} ·{" "}
+                {activeJob.final_width || activeJob.width}×{activeJob.final_height || activeJob.height} ·{" "}
+                {(activeJob.length / 24).toFixed(1)} 秒
               </p>
               <p className="muted" style={{ fontSize: 13 }}>
-                页面每 3 秒自动同步后端进度，生成完毕后会自动出现播放器与下载按钮。
+                页面每 3 秒自动同步后端进度，生成完毕后会自动缓冲到本地内存流畅播放。
               </p>
             </div>
           )}
@@ -832,7 +990,7 @@ export function H3Studio() {
             <p className="eyebrow">Gallery</p>
             <h2>最近生成与样片展厅</h2>
           </div>
-          <p>实时生成记录会自动出现在这里，离线时也会保留样片可播</p>
+          <p>实时生成记录会自动出现在这里，离线时也会保留精选样片可播</p>
         </div>
         <div className="grid two-up">
           {galleryItems.map((item) => (
@@ -840,7 +998,7 @@ export function H3Studio() {
               <div className="section-heading section-heading--tight">
                 <h3>{item.title || `作品 #${item.job_id}`}</h3>
                 <span className="notice-tag">
-                  {item.is_static_demo ? "内置样片" : item.mode === "i2va" ? "图生音画" : "文生音画"}
+                  {item.is_static_demo ? "内置样片" : modeLabel(item.mode)}
                 </span>
               </div>
               <div style={{ marginTop: 14 }}>
@@ -853,7 +1011,9 @@ export function H3Studio() {
               </div>
               <p className="h3-prompt-excerpt">{item.prompt}</p>
               <div className="app-card__chips">
-                <span className="chip">{item.width}×{item.height}</span>
+                <span className="chip">
+                  {item.final_width || item.width}×{item.final_height || item.height}
+                </span>
                 <span className="chip">{(item.length / 24).toFixed(1)}s · 24fps</span>
                 <span className="chip">Seed {item.seed}</span>
                 {item.elapsed_seconds && <span className="chip">{item.elapsed_seconds}s</span>}
