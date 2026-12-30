@@ -50,10 +50,10 @@ export interface H3ConnectionConfig {
  * Default live Colab L4 Pro direct endpoint (10-hour session: FL2VA + 2K Upscaler + 15s + Ref2VA).
  * Bumped to v2 storage key so returning visitors auto-switch to the active 10h endpoint.
  */
-export const DEFAULT_H3_ENDPOINT = "https://encourage-detailed-retro-lake.trycloudflare.com";
+export const DEFAULT_H3_ENDPOINT = "https://66aa78c8647294dd-136-85-111-206.serveousercontent.com";
 export const DEFAULT_H3_EXPIRES_AT = 1798637231641;
 
-export const H3_STORAGE_KEY = "cy-lab:h3-connection:v2";
+export const H3_STORAGE_KEY = "cy-lab:h3-connection:v3";
 export const H3_HISTORY_KEY = "cy-lab:h3-history:v1";
 
 export const H3_RATIO_PRESETS = [
